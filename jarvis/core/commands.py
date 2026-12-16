@@ -7,6 +7,7 @@ class CommandType(str, Enum):
     SCAN = "scan"
     HELP = "help"
     STOP = "stop"
+    ENSOBLUE = "ensoblue"
     UNKNOWN = "unknown"
 
 
@@ -34,6 +35,8 @@ class CommandRouter:
         "?": CommandType.HELP,
         "stop": CommandType.STOP,
         "/stop": CommandType.STOP,
+        "ensoblue": CommandType.ENSOBLUE,
+        "/ensoblue": CommandType.ENSOBLUE,
     }
 
     def route(self, text: str) -> Command:

@@ -63,6 +63,7 @@ from .routers.version import router as version_router
 from .routers.voice_tts import router as voice_tts_router
 from .routers.directives import router as directives_router
 from .routers.brain_ws import router as brain_ws_router
+from .routers import ensoblue as ensoblue_api
 
 from jarvis.core.commands import CommandRouter, CommandType
 from jarvis.core.events import Event
@@ -78,6 +79,7 @@ from jarvis.hermes import (
     JobStatus,
 )
 from jarvis.hermes.bootstrap import HermesSettings, build_hermes
+from jarvis.hermes.budget import TokenBudget
 from jarvis.intelligence.claude import ClaudeIntelligence
 from jarvis.knowledge.services import KnowledgeServices, build_knowledge_from_environment
 from jarvis.research import DEFAULT_LIBRARY_PATH, KINDS, LibraryError, ResearchLibrary
@@ -360,6 +362,21 @@ def _build_hermes():
         research_recall=research_recall,
         market_context=market_context,
     )
+    _wire_ensoblue_budget()
+
+
+ENSOBLUE_RESERVE_PER_CALL = 10_000
+
+
+def _wire_ensoblue_budget():
+    """ENSOBlue questions draw on their own daily pool ("ensoblue:<day>"), never FRIDAY's."""
+    if hermes is None:
+        return
+    store = hermes.runtime.store
+    ensoblue_api.BUDGET_FACTORY = lambda settings: TokenBudget(
+        store, daily_limit=settings.daily_token_budget, reserve_per_call=ENSOBLUE_RESERVE_PER_CALL,
+        day=lambda: "ensoblue:" + datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    ensoblue_api.set_services(None)  # rebuilt with the budget on next use
 
 
 @asynccontextmanager
@@ -447,6 +464,7 @@ app.include_router(version_router)
 app.include_router(voice_tts_router)
 app.include_router(directives_router)
 app.include_router(brain_ws_router)
+app.include_router(ensoblue_api.router)
 
 @app.post("/api/signals/run")
 def run_signals_manually():
@@ -1198,11 +1216,19 @@ def command(body: dict):
 
     elif parsed.type == CommandType.HELP:
         reply = (
-            "Available commands: status, scan, help, stop. Anything else is "
+            "Available commands: status, scan, help, stop, and "
+            "'ensoblue <question>' for the affiliate platform. Anything else is "
             "sent to FRIDAY's intelligence engine for analysis. Trading "
             "commands are analysis-only until the execution gates are "
             "formally enabled in a later phase."
         )
+
+    elif parsed.type == CommandType.ENSOBLUE:
+        answer = ensoblue_api.get_services().assistant.ask(" ".join(parsed.args), requested_by=source[:32])
+        reply = answer.reply
+        if answer.pending_actions:
+            reply += "\n\nAwaiting your approval: " + "; ".join(
+                f"#{a['id']} {a['summary']}" for a in answer.pending_actions)
 
     elif parsed.type == CommandType.STOP:
         lifecycle.stop()
