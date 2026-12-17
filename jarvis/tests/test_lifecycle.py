@@ -44,10 +44,11 @@ def test_the_stake_is_cut_below_what_was_requested(lifecycle):
     seed = stage(lifecycle, "seeded")
     assert opened["requested_stake"] == 40.0
     assert opened["stake"] < 40.0
-    # Here the BOOK was the binding constraint, not the governor: only $15.30 rests inside the
-    # slippage band, and the governor approved that in full.
+    # Two limits apply: only $15.30 rests inside the slippage band, and the governor caps one
+    # position at 1% of the $1,000 bankroll. The tighter one, the governor's $10, binds.
     assert seed["capacity_in_band_usd"] == pytest.approx(15.30, abs=0.01)
-    assert opened["stake"] == pytest.approx(seed["capacity_in_band_usd"], abs=0.01)
+    assert opened["stake"] == pytest.approx(10.0, abs=0.01)
+    assert opened["stake"] < seed["capacity_in_band_usd"]
 
 
 def test_the_fee_is_folded_into_the_booked_price(lifecycle):

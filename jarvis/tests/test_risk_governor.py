@@ -31,6 +31,9 @@ def state(tmp_path):
 
 
 def governor(state, gate=GATE, **settings):
+    # These tests' numbers assume a 2% per-position cap so the cap under test binds first;
+    # test_position_cap_reduces checks the default (1%).
+    settings.setdefault("max_position_fraction", 0.02)
     return RiskGovernor(RiskSettings(**settings), state, (lambda: gate) if gate is not None else None)
 
 
@@ -130,9 +133,10 @@ def test_daily_loss_limit_stops_new_positions_for_the_day(state):
 # ================================================================ size caps
 
 def test_position_cap_reduces(state):
-    d = governor(state).evaluate(ask(stake=50))
-    assert d["verdict"] == REDUCED and d["approved_stake"] == 20.0 and "per position" in d["reason"]
-    assert governor(state).evaluate(ask(stake=50), held(equity=500))["approved_stake"] == 10.0   # current equity
+    g = RiskGovernor(RiskSettings(), state, lambda: GATE)                             # default: 1% per position
+    d = g.evaluate(ask(stake=50))
+    assert d["verdict"] == REDUCED and d["approved_stake"] == 10.0 and "per position" in d["reason"]
+    assert g.evaluate(ask(stake=50), held(equity=500))["approved_stake"] == 5.0       # current equity
 
 
 def test_market_strategy_and_total_caps(state):
@@ -172,7 +176,7 @@ def test_settings_cannot_exceed_the_hard_ceilings(monkeypatch):
     monkeypatch.setenv("JARVIS_RISK_BANKROLL", "5000")
     monkeypatch.setenv("JARVIS_RISK_MAX_POSITIONS", "8")
     s = RiskSettings.from_environment()
-    assert s.bankroll == 5000 and s.max_open_positions == 8 and s.max_position_fraction == 0.02
+    assert s.bankroll == 5000 and s.max_open_positions == 8 and s.max_position_fraction == 0.01
     monkeypatch.setenv("JARVIS_RISK_MAX_POSITION", "0.5")
     with pytest.raises(ValueError):
         RiskSettings.from_environment()
@@ -221,7 +225,7 @@ def test_app_risk_endpoints(tmp_path, monkeypatch):
         assert status["risk_version"] == "10C.1" and status["live_trading"] == "LOCKED"
         assert status["gate"]["forward_test"] == ["RESEARCH_FORECAST", "BOLLINGER_RESTING"] and status["gate"]["approved_for_paper"] == []
         ok = c.post("/api/risk/evaluate", json={"strategy": "RESEARCH_FORECAST", "market_id": "1", "stake": 50}).json()
-        assert ok["verdict"] == "REDUCED" and ok["approved_stake"] == 20.0 and "decision_id" not in ok
+        assert ok["verdict"] == "REDUCED" and ok["approved_stake"] == 10.0 and "decision_id" not in ok
         no = c.post("/api/risk/evaluate", json={"strategy": "CALIBRATION_EDGE", "market_id": "1", "stake": 5}).json()
         assert no["verdict"] == "REJECTED" and no["reason"] == "NOT_ALLOWED_BY_GATE"
         live = c.post("/api/risk/evaluate", json={"strategy": "RESEARCH_FORECAST", "market_id": "1", "stake": 5,

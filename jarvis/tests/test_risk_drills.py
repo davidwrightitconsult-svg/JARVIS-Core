@@ -8,9 +8,9 @@ from jarvis.risk.__main__ import main as cli
 GATE = {"approved_for_paper": ["S"], "forward_test": [], "live_approved": []}
 
 
-def _rig(tmp_path, gate=lambda: GATE):
+def _rig(tmp_path, gate=lambda: GATE, settings=None):
     state = RiskState(tmp_path / "r.db")
-    return RiskGovernor(RiskSettings(), state, gate), PaperLedger(tmp_path / "r.db", 1000.0), state
+    return RiskGovernor(settings or RiskSettings(), state, gate), PaperLedger(tmp_path / "r.db", 1000.0), state
 
 
 def test_every_drill_passes_on_the_default_limits():
@@ -49,8 +49,8 @@ def test_the_stake_is_never_rounded_up(tmp_path):
     g, _, _ = _rig(tmp_path)
     d = g.evaluate(Proposal("S", "m", 4.336), Portfolio.fresh(1000))
     assert d["approved_stake"] == 4.33 and d["approved_stake"] <= d["requested_stake"]
-    d = g.evaluate(Proposal("S", "m", 500), Portfolio.fresh(999.999))           # cap is 19.99998
-    assert d["approved_stake"] == 19.99
+    d = g.evaluate(Proposal("S", "m", 500), Portfolio.fresh(999.999))           # cap is 9.99999
+    assert d["approved_stake"] == 9.99
 
 
 def test_gate_names_must_be_a_real_list(tmp_path):
@@ -62,7 +62,7 @@ def test_gate_names_must_be_a_real_list(tmp_path):
 
 
 def test_resume_after_a_drawdown_halt_restarts_the_peak(tmp_path):
-    g, ledger, state = _rig(tmp_path)
+    g, ledger, state = _rig(tmp_path, settings=RiskSettings(max_position_fraction=0.02))   # $20 losses
     for i in range(6):                                                           # six total losses: -12%
         d = g.evaluate(Proposal("S", f"m{i}", 20), Portfolio.fresh(1000))
         ledger.close(ledger.open(d, 0.5)["position_id"], 0.0)
@@ -80,7 +80,7 @@ def test_resume_after_a_drawdown_halt_restarts_the_peak(tmp_path):
 
 
 def test_open_checked_is_the_single_way_in(tmp_path):
-    g, ledger, _ = _rig(tmp_path)
+    g, ledger, _ = _rig(tmp_path, settings=RiskSettings(max_position_fraction=0.02))      # 2 x $20 = the market cap
     d, pos = ledger.open_checked(g, Proposal("S", "m", 500), 0.5, instrument="tok", label="q")
     assert d["verdict"] == "REDUCED" and pos["stake"] == 20.0 and pos["decision_id"] == d["decision_id"]
     d, pos = ledger.open_checked(g, Proposal("NOPE", "m", 10), 0.5)
