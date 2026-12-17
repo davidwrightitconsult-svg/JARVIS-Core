@@ -155,7 +155,7 @@ class SignalTrader:
                     out["refused"] += 1
                     self._record(sig, token, "REFUSED", None, f"executor: {v.reason}")
                     continue
-            stake = min(self.stake, v.max_stake)
+                stake = min(self.stake, v.max_stake)
             # Architect Patch: Smart exit for LONGSHOT_BIAS
             target = None
             if sig["strategy"] == "LONGSHOT_BIAS":
@@ -165,7 +165,7 @@ class SignalTrader:
                 else:
                     target = entry_price * 2.0
             result = self.engine.submit(Order(
-            strategy=sig["strategy"], market_id=str(sig["market_id"]), token_id=token, stake=stake,
+                strategy=sig["strategy"], market_id=str(sig["market_id"]), token_id=token, stake=stake,
                 stop=NO_STOP, target=target, max_hold_hours=hold,
                 label=f"{sig['strategy']} {sig['direction']} · signal {sig['signal_id']}"))
             if result["status"] == "OPENED":

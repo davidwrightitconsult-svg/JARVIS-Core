@@ -10,6 +10,9 @@ from jarvis.paper import BollingerResting, Order, PaperEngine, PaperSettings
 from jarvis.paper import sources
 from jarvis.risk import PaperLedger, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 NAME = sources.NAME
 
 
@@ -72,7 +75,7 @@ def rig(tmp_path):
     market = Market(clock)
     ledger = PaperLedger(tmp_path / "r.db", 1000.0, clock)
     box = {}
-    governor = RiskGovernor(RiskSettings(), state, lambda: {"approved_for_paper": [], "forward_test": [
+    governor = RiskGovernor(TEST_RISK, state, lambda: {"approved_for_paper": [], "forward_test": [
         e["strategy"] for e in [box["src"].gate_entry()] if e and e["status"] == "FORWARD_TEST"], "live_approved": []}, clock)
     engine = PaperEngine(governor, ledger, # 14B charges a taker fee on every fill. These tests are about resting orders, so fees are off here:
     # otherwise every expected price would carry an unrelated term. See test_paper_costs.py.
@@ -292,7 +295,7 @@ def test_app_runs_the_forward_test_after_each_scan(monkeypatch):
         p = c.get("/api/paper").json()
         assert p["forward_tests"][0]["strategy"] == NAME and p["forward_tests"][0]["active"] is True and p["resting"] == []
         r = c.post("/api/risk/evaluate", json={"strategy": NAME, "market_id": "m", "stake": 500}).json()
-        assert r["verdict"] == "REDUCED" and r["approved_stake"] == 20.0
+        assert r["verdict"] == "REDUCED" and r["approved_stake"] == 10.0
         assert c.get("/api/dashboard").json()["paper"]["forward_tests"][0]["status"] == "RUNNING"
     monkeypatch.setenv("JARVIS_PAPER_BOLLINGER", "false")
     with TestClient(main.app) as c:

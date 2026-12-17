@@ -9,6 +9,9 @@ from jarvis.paper.costs import CostSettings
 from jarvis.paper import Order, PaperEngine, PaperSettings
 from jarvis.risk import PaperLedger, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 GATE = {"approved_for_paper": ["S"], "forward_test": ["F"], "live_approved": []}
 
 
@@ -53,7 +56,7 @@ class Quotes:
 def rig(tmp_path):
     clock = Clock()
     state = RiskState(tmp_path / "r.db")
-    governor = RiskGovernor(RiskSettings(), state, lambda: GATE, clock)
+    governor = RiskGovernor(TEST_RISK, state, lambda: GATE, clock)
     ledger = PaperLedger(tmp_path / "r.db", 1000.0, clock)
     quotes = Quotes(clock)
     return PaperEngine(governor, ledger, # 14B charges a taker fee on every fill. These tests are about the engine rules, so fees are off here:
@@ -144,7 +147,7 @@ def test_a_position_can_always_be_closed_and_the_resolver_is_asked_when_prices_s
     def resolver(ids):
         asked.append(list(ids))
         return [{"market_id": "m1", "resolved": True, "payoffs": {"yes1": 0.0, "no1": 1.0}}]
-    eng = PaperEngine(RiskGovernor(RiskSettings(), state, lambda: GATE, clock), ledger, q, resolver=resolver, clock=clock)
+    eng = PaperEngine(RiskGovernor(TEST_RISK, state, lambda: GATE, clock), ledger, q, resolver=resolver, clock=clock)
     q.set("yes1", 0.49, 0.50)
     assert eng.submit(order(stake=10))["status"] == "OPENED"
     state.engage_kill_switch("panic")
@@ -154,7 +157,7 @@ def test_a_position_can_always_be_closed_and_the_resolver_is_asked_when_prices_s
     t = eng.tick()                                                                # the answer is used on the next look
     assert [c["reason"] for c in t["closed"]] == ["resolved"] and t["closed"][0]["pnl"] == -10.0
     assert ledger.positions("OPEN") == [] and state.kill_switch()["engaged"]      # closed with the kill switch still on
-    eng2 = PaperEngine(RiskGovernor(RiskSettings(), state, lambda: GATE, clock), ledger, q, clock=clock)
+    eng2 = PaperEngine(RiskGovernor(TEST_RISK, state, lambda: GATE, clock), ledger, q, clock=clock)
     assert eng2.report()["closed"] == 1                                           # the record survives a restart
 
 

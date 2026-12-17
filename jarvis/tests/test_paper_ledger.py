@@ -20,6 +20,9 @@ from fastapi.testclient import TestClient
 
 from jarvis.risk import LedgerError, PaperLedger, Proposal, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 GATE = {"approved_for_paper": [], "forward_test": ["RESEARCH_FORECAST"], "live_approved": []}
 
 
@@ -35,7 +38,7 @@ class Clock:
 def kit(tmp_path):
     clock = Clock()
     state = RiskState(tmp_path / "risk.db")
-    return RiskGovernor(RiskSettings(), state, lambda: GATE, clock=clock), PaperLedger(state.path, 1000.0, clock), clock
+    return RiskGovernor(TEST_RISK, state, lambda: GATE, clock=clock), PaperLedger(state.path, 1000.0, clock), clock
 
 
 def approve(gov, ledger, stake=20.0, market="m1", strategy="RESEARCH_FORECAST", **kw):
@@ -154,11 +157,11 @@ def test_portfolio_and_dashboard_data(tmp_path, monkeypatch):
         assert d["book_strategies"]["tested"] == 0 and len(d["book_strategies"]["names"]) == 12
         assert "error" in d["library"]                                          # no library in tests: said, not hidden
         # a real paper position shows up, valued at FRIDAY's own recorded bid
-        dec = main.risk_governor.evaluate(Proposal("RESEARCH_FORECAST", "1", 20.0), main.paper_ledger.portfolio())
+        dec = main.risk_governor.evaluate(Proposal("RESEARCH_FORECAST", "1", 10.0), main.paper_ledger.portfolio())   # within the 1% cap
         main.paper_ledger.open(dec, 0.50, instrument="yes1", label="Will event 1 happen?")
         d = c.get("/api/dashboard").json()
         [pos] = d["portfolio"]["positions"]
-        assert pos["price"] == 0.48 and pos["value"] == 19.2 and d["portfolio"]["equity"] == 999.2
+        assert pos["price"] == 0.48 and pos["value"] == 9.6 and d["portfolio"]["equity"] == 999.6
         assert any(a["type"] == "Risk check" and a["result"] == "APPROVED" for a in d["activity"])
 
 

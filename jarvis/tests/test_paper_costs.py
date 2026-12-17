@@ -17,6 +17,9 @@ from jarvis.paper.costs import (
 )
 from jarvis.risk import PaperLedger, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 GATE = {"approved_for_paper": ["S"], "forward_test": [], "live_approved": []}
 YES, MKT = "yes1", "m1"
 
@@ -145,7 +148,7 @@ class Clock:
 def rig(tmp_path, question="Will it?", costs=None):
     clock = Clock()
     store = MarketStore(tmp_path / "market.db")
-    engine = PaperEngine(RiskGovernor(RiskSettings(), RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
+    engine = PaperEngine(RiskGovernor(TEST_RISK, RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
                          PaperLedger(tmp_path / "risk.db", 1000.0, clock), store,
                          PaperSettings(costs=costs or CostSettings()), clock=clock)
     at = clock().isoformat(timespec="seconds")

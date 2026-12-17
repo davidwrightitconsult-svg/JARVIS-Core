@@ -15,6 +15,9 @@ from jarvis.paper import Order, PaperEngine, PaperSettings
 from jarvis.paper.fills import EMPTY, buy_for_stake, capacity, sell_shares
 from jarvis.risk import PaperLedger, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 GATE = {"approved_for_paper": ["S"], "forward_test": [], "live_approved": []}
 YES, MKT = "yes1", "m1"
 
@@ -92,7 +95,7 @@ class Clock:
 def rig(tmp_path):
     clock = Clock()
     store = MarketStore(tmp_path / "market.db")
-    engine = PaperEngine(RiskGovernor(RiskSettings(), RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
+    engine = PaperEngine(RiskGovernor(TEST_RISK, RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
                          PaperLedger(tmp_path / "risk.db", 1000.0, clock), # 14B charges a taker fee on every fill. These tests are about the fill model, so fees are off here:
     # otherwise every expected price would carry an unrelated term. See test_paper_costs.py.
     store,
@@ -213,7 +216,7 @@ def test_depth_aware_can_be_turned_off_and_the_old_model_returns(tmp_path):
     what every paper result before 14A was measuring."""
     clock = Clock()
     store = MarketStore(tmp_path / "market.db")
-    engine = PaperEngine(RiskGovernor(RiskSettings(), RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
+    engine = PaperEngine(RiskGovernor(TEST_RISK, RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
                          PaperLedger(tmp_path / "risk.db", 1000.0, clock), store,
                          PaperSettings(depth_aware=False, costs=CostSettings(enabled=False)), clock=clock)
     at = clock().isoformat(timespec="seconds")

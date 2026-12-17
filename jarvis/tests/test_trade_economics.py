@@ -21,6 +21,9 @@ from jarvis.paper import Order, PaperEngine, PaperSettings
 from jarvis.paper.costs import CostSettings, round_trip
 from jarvis.risk import PaperLedger, RiskGovernor, RiskSettings, RiskState
 
+# The numbers in these tests were worked out for a 2% per-position cap; the default is 1%.
+TEST_RISK = RiskSettings(max_position_fraction=0.02)
+
 GATE = {"approved_for_paper": ["S"], "forward_test": [], "live_approved": []}
 
 # question -> (fee category, bid, ask). Spreads and prices chosen to span the cost range.
@@ -137,7 +140,7 @@ def test_the_rendering_names_the_trade_off_it_is_describing(econ):
 def rig(tmp_path, clock=None, **kw):
     clock = clock or Clock()
     store, _ = universe(tmp_path, clock)
-    engine = PaperEngine(RiskGovernor(RiskSettings(), RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
+    engine = PaperEngine(RiskGovernor(TEST_RISK, RiskState(tmp_path / "risk.db"), lambda: GATE, clock),
                          PaperLedger(tmp_path / "risk.db", 1000.0, clock), store,
                          PaperSettings(**kw), clock=clock)
     return store, engine, clock
