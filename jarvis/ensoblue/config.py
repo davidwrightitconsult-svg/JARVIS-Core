@@ -33,7 +33,7 @@ class EnsoBlueSettings:
     url: str                      # e.g. http://ensoblue-host:3000 (the ENSOBlue frontend)
     token: str                    # ENSOBlue service token (never logged or returned)
     timeout_seconds: float        # ordinary calls
-    slow_timeout_seconds: float   # ad-copy generation and ClickBank syncs can take minutes
+    slow_timeout_seconds: float   # ad-copy generation and marketplace syncs can take minutes
     claude_model: str
     daily_token_budget: int       # Claude tokens per UTC day for ENSOBlue questions
     db_path: Path                 # pending approvals

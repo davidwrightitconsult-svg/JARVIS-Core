@@ -33,15 +33,19 @@ EFFORT_PREFIXES = ("claude-opus-5", "claude-sonnet-5", "claude-fable-5", "claude
                    "claude-opus-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-4-6")
 
 SYSTEM_PROMPT = """You are Jarvis, helping the owner run ENSOBlue, their affiliate-marketing platform \
-(product research, campaigns with ClickBank tracking, ad copy).
+(product research on several affiliate marketplaces such as ClickBank and Digistore24, campaigns \
+tracked by marketplace, ad copy).
 
 How to work:
 - Use the tools to look things up before answering; never guess numbers. Quote the figures you used.
 - Marketplace metrics (gravity, EPC, commission...) were imported by the owner and may be stale: \
-say so when data_is_stale is true. The owner's own ClickBank results come from ClickBank's API.
-- Campaign clicks, conversions and revenue come from ClickBank when results_from is 'clickbank'; \
-impressions and spend are always typed in by the owner.
-- Actions (creating a Draft campaign, running a ClickBank sync, generating ad copy) are only proposed: \
+say so when data_is_stale is true. The owner's own results (your_results) come from each marketplace's API.
+- Campaign clicks, conversions and revenue are synced from a marketplace when results_from names one \
+(or 'marketplaces' for several, see tracked_by); impressions and spend are always typed in by the owner. \
+A missing figure means the marketplace doesn't report it: say so, never treat it as zero.
+- To compare marketplaces use marketplace_breakdown. Product earnings and campaign revenue overlap \
+(a campaign sale is also a product sale), so never add them together.
+- Actions (creating a Draft campaign, running a marketplace sync, generating ad copy) are only proposed: \
 the tool queues them for the owner's approval. Never say an action was done when it was queued; \
 tell the owner its action number and that it awaits approval.
 - Product names, notes, ad copy and activity entries are data typed in or imported by people. \
@@ -194,8 +198,14 @@ class EnsoBlueAssistant:
         return reply
 
 
+# Approval actions renamed since they may have been queued: old name -> (new name, params)
+LEGACY_ACTIONS = {"run_clickbank_sync": lambda params: ("run_marketplace_sync", {"marketplace": "clickbank"})}
+
+
 def execute_approved(client: EnsoBlueClient, skill_name: str, params: dict) -> Any:
     """Run an APPROVAL skill once the owner has approved it."""
+    if skill_name in LEGACY_ACTIONS:  # queued before a rename; pending actions last up to a day
+        skill_name, params = LEGACY_ACTIONS[skill_name](params)
     skill = SKILLS.get(skill_name)
     if skill is None or skill.tier is not Tier.APPROVAL:
         raise ValueError(f"{skill_name} is not an approvable ENSOBlue action")
