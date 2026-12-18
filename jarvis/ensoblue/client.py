@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -79,8 +80,12 @@ class EnsoBlueClient:
     def campaign(self, campaign_id: int) -> dict:
         return self._request("GET", f"/api/campaigns/{int(campaign_id)}")
 
-    def clickbank_status(self) -> dict:
-        return self._request("GET", "/api/clickbank/status")
+    def marketplaces(self) -> list[dict]:
+        """Every marketplace ENSOBlue syncs, with its setup and last sync."""
+        return self._request("GET", "/api/marketplaces").get("marketplaces", [])
+
+    def analytics(self) -> dict:
+        return self._request("GET", "/api/analytics")
 
     def activity(self, limit: int = 50) -> list[dict]:
         return self._request("GET", "/api/activity", params={"limit": int(limit)}).get("activity", [])
@@ -89,8 +94,10 @@ class EnsoBlueClient:
     def create_draft_campaign(self, fields: dict) -> dict:
         return self._request("POST", "/api/campaigns", json={**fields, "status": "Draft"})
 
-    def run_clickbank_sync(self) -> dict:
-        return self._request("POST", "/api/clickbank/sync", timeout=self.settings.slow_timeout_seconds)
+    def run_marketplace_sync(self, key: str) -> dict:
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", key or ""):
+            raise EnsoBlueError(f"Not a marketplace key: {key!r}")
+        return self._request("POST", f"/api/marketplaces/{key}/sync", timeout=self.settings.slow_timeout_seconds)
 
     def generate_ad_copy(self, product: dict, audience: dict) -> dict:
         body = self._request("POST", "/ai/generate-campaign-content",

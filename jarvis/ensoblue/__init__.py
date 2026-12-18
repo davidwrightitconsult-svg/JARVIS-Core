@@ -3,7 +3,7 @@ ENSOBlue connector: Jarvis's access to the ENSOBlue affiliate-marketing platform
 
 ENSOBlue is a separate application on another server. Jarvis reaches it over HTTP
 with a scoped service token; ENSOBlue itself enforces what that token may do
-(read data, create Draft campaigns, run a ClickBank sync, generate ad copy) and
+(read data, create Draft campaigns, run marketplace syncs, generate ad copy) and
 records every call in its own activity log.
 
 On this side:

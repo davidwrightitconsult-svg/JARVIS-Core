@@ -8,8 +8,8 @@ with a **scoped service token**.
 
 | Layer | What it guarantees |
 |---|---|
-| ENSOBlue's service token | Can only read data, create **Draft** campaigns, run a ClickBank sync and generate ad copy. Deleting, settings, account keys, activating campaigns: refused by ENSOBlue itself. Every call is in ENSOBlue's Settings → Activity. |
-| Skill tiers (`jarvis/ensoblue/skills.py`) | READ skills run immediately. APPROVAL skills (create Draft campaign, ClickBank sync, AI ad copy) are only **queued**. |
+| ENSOBlue's service token | Can only read data, create **Draft** campaigns, run marketplace syncs and generate ad copy. Deleting, settings, account keys, activating campaigns: refused by ENSOBlue itself. Every call is in ENSOBlue's Settings → Activity. |
+| Skill tiers (`jarvis/ensoblue/skills.py`) | READ skills run immediately. APPROVAL skills (create Draft campaign, marketplace sync, AI ad copy) are only **queued**. |
 | Approval queue (`jarvis/ensoblue/pending.py`) | A queued action runs once, only when you approve it; unapproved ones expire after 24 h. |
 | JARVIS API token | Asking, approving and rejecting are POSTs, so they need `JARVIS_API_TOKEN`. Reads also need it unless `ENSOBLUE_PROTECT_READS=false`. |
 | Token budget | ENSOBlue questions use their own daily Claude token pool (`ENSOBLUE_DAILY_TOKEN_BUDGET`), never FRIDAY's. |
@@ -32,7 +32,7 @@ API (all need `Authorization: Bearer $JARVIS_API_TOKEN`):
 
 | Call | Does |
 |---|---|
-| `GET /api/ensoblue/status` | connection, ENSOBlue health, ClickBank sync, pending approvals, token budget |
+| `GET /api/ensoblue/status` | connection, ENSOBlue health, each marketplace's sync, pending approvals, token budget |
 | `GET /api/ensoblue/skills` | what Jarvis can do, and which need approval |
 | `GET /api/ensoblue/summary` | performance summary, no Claude cost |
 | `POST /api/ensoblue/ask` `{"question": "..."}` | Claude answers using the skills |
@@ -42,6 +42,6 @@ API (all need `Authorization: Bearer $JARVIS_API_TOKEN`):
 ## Skills
 
 READ: `ensoblue_status`, `find_products`, `get_product`, `list_campaigns`, `get_campaign`,
-`performance_summary`, `recent_activity`.
-APPROVAL: `create_draft_campaign`, `run_clickbank_sync`, `generate_ad_copy` (always in
+`performance_summary`, `marketplace_breakdown` (which marketplace earns the most), `recent_activity`.
+APPROVAL: `create_draft_campaign`, `run_marketplace_sync` (one marketplace or all; an approval queued under the old name `run_clickbank_sync` still runs, as a ClickBank sync), `generate_ad_copy` (always in
 compliance mode; uses ENSOBlue's AI credits).
