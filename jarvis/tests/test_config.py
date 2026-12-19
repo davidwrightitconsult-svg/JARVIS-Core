@@ -18,3 +18,19 @@ def test_default_settings(monkeypatch):
     assert settings.mode == "PAPER"
     assert settings.starting_bankroll == 1.0
     assert settings.target_bankroll == 3300000.0
+
+
+def test_suite_never_loads_the_servers_env_file(tmp_path, monkeypatch):
+    """A configured server's .env must not leak into the tests (it once failed 41)."""
+    import importlib
+    import dotenv
+    import jarvis.app.config as app_config
+
+    calls = []
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: calls.append(1))
+    importlib.reload(app_config)
+    assert calls == []
+
+    monkeypatch.setenv("JARVIS_SKIP_DOTENV", "")
+    importlib.reload(app_config)
+    assert calls == [1]

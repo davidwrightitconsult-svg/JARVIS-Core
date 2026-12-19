@@ -2,22 +2,15 @@
 Phase 3D — LIVE end-to-end: FRIDAY app -> /api/command -> Hermes ->
 Phase 2 Claude contract (1 Claude call).
 
-Runs only when ANTHROPIC_API_KEY is configured (jarvis020 .env).
+Opt-in: runs only with JARVIS_LIVE_TESTS=1 and an Anthropic key (see live.py).
 Uses a temporary database, not FRIDAY's live DB; recurring schedules off.
 """
 
-import os
-from pathlib import Path
-
 import pytest
-from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=Path.cwd() / ".env", override=True)
+from jarvis.tests import live
 
-pytestmark = pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not configured",
-)
+pytestmark = live.only_when_enabled()
 
 
 def test_live_free_text_command_through_hermes(tmp_path, monkeypatch):
@@ -29,6 +22,7 @@ def test_live_free_text_command_through_hermes(tmp_path, monkeypatch):
     from jarvis.core.lifecycle import LifecycleManager
     from jarvis.core.state import StateManager
 
+    live.use_live_key(monkeypatch)
     monkeypatch.setattr(db_module, "DB_PATH", str(tmp_path / "jarvis_live.db"))
     state = StateManager("PAPER")
     monkeypatch.setattr(main, "state", state)

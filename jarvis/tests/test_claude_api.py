@@ -1,20 +1,12 @@
-import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 import pytest
-
-load_dotenv(dotenv_path=Path.cwd() / '.env', override=True)
 
 from jarvis.intelligence.claude import ClaudeIntelligence
 from jarvis.intelligence.context import IntelligenceContext
 from jarvis.intelligence.schemas import IntelligenceAction
+from jarvis.tests import live
 
 
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not configured",
-)
+@live.only_when_enabled()
 def test_claude_live_non_trading_request():
     """
     Real API smoke test.
@@ -23,13 +15,10 @@ def test_claude_live_non_trading_request():
     and no execution request.
     """
 
-    model = os.getenv(
-        "CLAUDE_MODEL",
-        "claude-sonnet-5",
-    )
+    model = live.setting("CLAUDE_MODEL", "claude-sonnet-5")
 
     engine = ClaudeIntelligence(
-        api_key=os.environ["ANTHROPIC_API_KEY"],
+        api_key=live.setting("ANTHROPIC_API_KEY"),
         model=model,
     )
 

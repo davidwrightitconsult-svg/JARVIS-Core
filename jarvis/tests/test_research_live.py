@@ -1,23 +1,17 @@
 """
 Phase 5C — LIVE: research recall + one real digest section (2 Claude calls).
 
-Runs only when JARVIS_LIVE_RESEARCH_TEST=1 and ANTHROPIC_API_KEY is set. Uses a
+Runs only with JARVIS_LIVE_TESTS=1, JARVIS_LIVE_RESEARCH_TEST=1 and an Anthropic key. Uses a
 TEMPORARY database, library and vault — nothing real is touched.
 """
 
-import os
-from pathlib import Path
-
 import pytest
-from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=Path.cwd() / ".env", override=False)
+from jarvis.tests import live
 
 # Opt-in (costs 2 Claude calls): scripts/validate_phase_5c.sh sets the flag,
 # so ordinary regression runs never spend tokens on it.
-pytestmark = pytest.mark.skipif(
-    not (os.getenv("ANTHROPIC_API_KEY") and os.getenv("JARVIS_LIVE_RESEARCH_TEST") == "1"),
-    reason="live research test is opt-in (JARVIS_LIVE_RESEARCH_TEST=1 + ANTHROPIC_API_KEY)")
+pytestmark = live.only_when_enabled("JARVIS_LIVE_RESEARCH_TEST")
 
 NON_TRADING = {"NO_TRADE", "ANALYSE", "WATCH", "RESEARCH"}
 
@@ -50,6 +44,7 @@ def test_live_research_recall_and_digest(tmp_path, monkeypatch):
     from jarvis.knowledge import KnowledgeVault
     from jarvis.research import ResearchLibrary
 
+    live.use_live_key(monkeypatch)
     monkeypatch.setattr(db_module, "DB_PATH", str(tmp_path / "jarvis_live.db"))
     state = StateManager("PAPER")
     monkeypatch.setattr(main, "state", state)

@@ -8,7 +8,15 @@ operator's real ~/jarvis/library or ~/jarvis/FRIDAY-Knowledge-Vault
 inbox schedule). Tests that need a library/vault set their own path.
 """
 
+import os
+
 import pytest
+
+# Never load the server's .env into the test process: tests must give the same
+# results on a dev machine, in CI and on a configured server (where 41 failed
+# because real tokens, vault paths and feature flags leaked in). This runs
+# before any test module imports jarvis.app.config.
+os.environ["JARVIS_SKIP_DOTENV"] = "1"
 
 
 @pytest.fixture(autouse=True)
