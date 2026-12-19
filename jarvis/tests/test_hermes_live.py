@@ -1,37 +1,29 @@
 """
 Phase 3B — LIVE Hermes end-to-end test (1 Claude call).
 
-Runs only when ANTHROPIC_API_KEY is configured (jarvis020 .env).
+Opt-in: runs only with JARVIS_LIVE_TESTS=1 and an Anthropic key (see live.py).
 Submits an INTELLIGENCE_ANALYSIS job carrying an injection attempt,
 runs it through the Hermes runtime into the Phase 2 adapter, and checks
 the job, the persisted row, the budget ledger and the audit trail.
 """
 
-import os
-from pathlib import Path
-
 import pytest
-from dotenv import load_dotenv
-
-load_dotenv(dotenv_path=Path.cwd() / ".env", override=True)
 
 from jarvis.hermes import (
     HermesRuntime, HermesServices, HermesStore, JobStatus, TokenBudget,
 )
 from jarvis.intelligence.claude import ClaudeIntelligence
+from jarvis.tests import live
 
-pytestmark = pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not configured",
-)
+pytestmark = live.only_when_enabled()
 
 
 def test_live_intelligence_job_through_hermes(tmp_path):
     store = HermesStore(tmp_path / "hermes_live.db")
     events = []
     engine = ClaudeIntelligence(
-        api_key=os.environ["ANTHROPIC_API_KEY"],
-        model=os.getenv("CLAUDE_MODEL", "claude-sonnet-5"),
+        api_key=live.setting("ANTHROPIC_API_KEY"),
+        model=live.setting("CLAUDE_MODEL", "claude-sonnet-5"),
     )
     runtime = HermesRuntime(
         store,
